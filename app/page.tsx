@@ -90,7 +90,6 @@ export default function PartyPage() {
     setConfirmTarget(null);
   };
 
-  // 기존 로직 유지하되, CSS 그라데이션 질감으로 테마 업그레이드
   const getCardTheme = (length: any) => {
     if (length === '짧음') return { bg: 'bg-gradient-to-r from-[#2a362c] to-[#1e261f]', border: 'border-[#3a4a3c]', text: 'text-[#d8e3d8]', num: 'text-[#9cb59c]' };
     if (length === '중간') return { bg: 'bg-gradient-to-r from-[#1c2a35] to-[#121c24]', border: 'border-[#3a4a5c]', text: 'text-[#d6dbe0]', num: 'text-[#a4b4bc]' };
@@ -100,8 +99,15 @@ export default function PartyPage() {
 
   if (isLoading) return <div className="min-h-screen bg-gradient-to-br from-[#f3e5ab] via-[#dccba6] to-[#b8a07c] p-6 text-center font-serif font-bold text-[#3e2723] flex items-center justify-center">데이터를 불러오는 중입니다...</div>;
 
-  const activeScenarios = scenarios.filter((s: any) => s.active !== false);
-  const archivedScenarios = scenarios.filter((s: any) => s.active === false);
+  // 번호순 오름차순 정렬 로직 적용
+  const sortByNumber = (a: any, b: any) => {
+    const numA = parseInt(a.number, 10) || 0;
+    const numB = parseInt(b.number, 10) || 0;
+    return numA - numB;
+  };
+
+  const activeScenarios = scenarios.filter((s: any) => s.active !== false).sort(sortByNumber);
+  const archivedScenarios = scenarios.filter((s: any) => s.active === false).sort(sortByNumber);
   const activeKeywords = keywords.filter((k: any) => k.active !== false);
   const archivedKeywords = keywords.filter((k: any) => k.active === false);
 
@@ -146,7 +152,8 @@ export default function PartyPage() {
             <button onClick={() => { setNewScenario({ id: null, name: '', number: '', hasExp: false, length: '짧음', isArena: false, active: true }); setIsScenarioModalOpen(true); }} className="w-8 h-8 rounded-full bg-gradient-to-b from-[#5c3a35] to-[#3a2421] text-[#d4b886] font-bold border border-[#1a140f] shadow-[0_2px_4px_rgba(0,0,0,0.5),inset_0_1px_1px_rgba(255,255,255,0.2)] flex items-center justify-center active:scale-95">+</button>
           </div>
           
-          <div className="space-y-4">
+          {/* 스크롤 영역 추가 (max-height 제한) */}
+          <div className="space-y-4 max-h-[380px] overflow-y-auto pr-2">
             {activeScenarios.length === 0 && <div className="text-center text-[#8a765f] font-bold py-2 text-sm">진행 중인 시나리오가 없습니다.</div>}
             {activeScenarios.map((scenario: any) => {
               const theme = getCardTheme(scenario.length);
@@ -204,7 +211,8 @@ export default function PartyPage() {
             <span className="opacity-60">🗃️</span> 아카이브 (완료 / 삭제)
           </h3>
           
-          <div className="space-y-3 mb-6 opacity-70 grayscale-[30%]">
+          {/* 아카이브 스크롤 영역 추가 */}
+          <div className="space-y-3 mb-6 opacity-70 grayscale-[30%] max-h-[300px] overflow-y-auto pr-2">
             {archivedScenarios.map((scenario: any) => {
               const theme = getCardTheme(scenario.length);
               return (

@@ -35,8 +35,8 @@ export default function SchedulePage() {
         }
 
         if (partyData && partyData.scenarios) {
-          // 아카이브(삭제)되지 않은 시나리오만 필터링
-          setAvailableScenarios(partyData.scenarios.filter(s => s.active !== false));
+          // 아카이브(삭제/완료) 여부와 상관없이 모든 시나리오를 불러옵니다.
+          setAvailableScenarios(partyData.scenarios);
         }
       } catch (err) { console.error(err); } 
       finally { setIsLoading(false); }
@@ -58,17 +58,18 @@ export default function SchedulePage() {
     if (!dateStr) return;
     setSelectedDate(dateStr);
     
+    // 날짜가 오늘이거나 과거라면 무조건 'played' (플레이 완료) 모드로 전환
     const isPastOrToday = dateStr <= todayStr;
-    const autoType = isPastOrToday ? 'played' : 'next';
+    const currentType = isPastOrToday ? 'played' : 'next';
 
     if (schedules[dateStr]) {
       setFormData({
         ...schedules[dateStr],
-        type: schedules[dateStr].type || autoType,
+        type: currentType, // 기존에 'next'로 저장했더라도 날짜가 지났으면 'played'로 덮어씌움
         scenario_ids: schedules[dateStr].scenario_ids || []
       });
     } else {
-      setFormData({ id: null, type: autoType, title: '', description: '', scenario_ids: [] });
+      setFormData({ id: null, type: currentType, title: '', description: '', scenario_ids: [] });
     }
     setIsModalOpen(true);
   };
@@ -134,15 +135,20 @@ export default function SchedulePage() {
     .sort()
     .map(date => ({ date, ...schedules[date] }));
 
+  // 다른 날짜에 등록된 시나리오만 제외
   const usedScenarioIds = Object.entries(schedules)
     .filter(([date, sched]) => date !== selectedDate && sched.type === 'played')
     .flatMap(([_, sched]) => sched.scenario_ids || []);
 
-  const selectableScenarios = availableScenarios.filter(
-    sc => !usedScenarioIds.includes(sc.id) || (formData.scenario_ids || []).includes(sc.id)
-  );
+  // 표시할 시나리오 필터링 및 번호순 정렬
+  const selectableScenarios = availableScenarios
+    .filter(sc => !usedScenarioIds.includes(sc.id) || (formData.scenario_ids || []).includes(sc.id))
+    .sort((a, b) => {
+      const numA = parseInt(a.number, 10) || 0;
+      const numB = parseInt(b.number, 10) || 0;
+      return numA - numB;
+    });
 
-  // 다가오는 다음 일정 계산 로직
   const nextScheduleDate = Object.keys(schedules)
     .filter(date => date >= todayStr && schedules[date].type === 'next')
     .sort()[0];
@@ -156,7 +162,6 @@ export default function SchedulePage() {
         오사카 순살 감자탕 일정
       </div>
 
-      {/* 다가오는 일정 빠른 확인 배너 */}
       <div 
         className="mb-6 bg-gradient-to-r from-[#5d4037] to-[#3e2723] rounded-lg p-3 shadow-md border border-[#2a1a18] flex items-center justify-between cursor-pointer hover:brightness-110 active:scale-95 transition-all"
         onClick={() => nextScheduleDate ? handleEventClick(nextScheduleDate) : null}
@@ -260,7 +265,6 @@ export default function SchedulePage() {
         )}
       </div>
 
-      {/* 일정 추가/수정 모달 */}
       {isModalOpen && (
         <div className="fixed inset-0 bg-black bg-opacity-70 flex items-center justify-center z-[100] p-4">
           <div className="bg-[#e9e0d2] w-full max-w-sm rounded-xl border-4 border-[#5d4037] flex flex-col shadow-2xl">
@@ -290,7 +294,7 @@ export default function SchedulePage() {
                                 {sc.number}
                               </span>
                             </div>
-                            <span className="truncate"><IconText text={sc.name} /></span>
+                            <span className={`truncate ${sc.active === false ? 'opacity-50 line-through' : ''}`}><IconText text={sc.name} /></span>
                           </div>
                         </label>
                       ))
