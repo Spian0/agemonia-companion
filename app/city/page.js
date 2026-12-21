@@ -5,6 +5,7 @@ import { supabase } from '../supabaseClient';
 import IconText from '../components/IconText'; 
 
 import ImageCropperModal from '../components/ImageCropperModal';
+import { ArchiveStartModal, ArchiveViewer, loadArchiveSession, saveArchiveSession } from '../components/ArchiveViewer';
 
 export default function CityPage() {
   const [activeTab, setActiveTab] = useState('locations');
@@ -34,12 +35,49 @@ export default function CityPage() {
 
   const [cropper, setCropper] = useState({ isOpen: false, src: null, oIdx: null, rIdx: null });
 
+  // 기록 보관소 열람 (시간 제한 페이지 보기)
+  const [partyKeywords, setPartyKeywords] = useState([]);
+  const [archiveRequest, setArchiveRequest] = useState(null);
+  const [archiveSession, setArchiveSession] = useState(null);
+  const [isArchiveOpen, setIsArchiveOpen] = useState(false);
+
+  useEffect(() => {
+    const s = loadArchiveSession();
+    if (s) { setArchiveSession(s); setIsArchiveOpen(s.endAt > Date.now()); }
+  }, []);
+
+  const hasArchivePass = (archive) => {
+    const pass = archive?.passKeyword || '도서관 이용권';
+    return partyKeywords.some(k => k.active !== false && (k.text || '').includes(pass));
+  };
+
+  const requestArchive = (archive, opt) => {
+    if (archiveSession && archiveSession.endAt > Date.now()) { setIsArchiveOpen(true); return; }
+    const costText = (opt.costs || []).filter(c => c.type && c.value).map(c => `${c.value}${c.type}`).join(' + ');
+    setArchiveRequest({ archive, costText: costText.replace(/\[star\]/g, '★') });
+  };
+
+  const startArchive = (minutes) => {
+    const a = archiveRequest.archive;
+    const session = { imageUrl: a.imageUrl, title: a.title || '기록 보관소', endAt: Date.now() + minutes * 60000 };
+    saveArchiveSession(session);
+    setArchiveSession(session);
+    setIsArchiveOpen(true);
+    setArchiveRequest(null);
+  };
+
+  const finishArchive = () => {
+    saveArchiveSession(null);
+    setArchiveSession(null);
+    setIsArchiveOpen(false);
+  };
+
   useEffect(() => {
     async function fetchData() {
       try {
         // 파티 레벨 불러오기
-        const { data: partyData } = await supabase.from('party_info').select('level').limit(1).maybeSingle();
-        if (partyData) setCurrentPartyLevel(partyData.level);
+        const { data: partyData } = await supabase.from('party_info').select('level, keywords').limit(1).maybeSingle();
+        if (partyData) { setCurrentPartyLevel(partyData.level); setPartyKeywords(partyData.keywords || []); }
 
         // 3개의 분리된 테이블에서 각각 데이터 불러오기
         const [ { data: locData }, { data: svcData }, { data: actData } ] = await Promise.all([
@@ -141,7 +179,7 @@ export default function CityPage() {
           ...(r.type === 'text' ? { text: r.text } : { itemType: r.itemType, name: r.name, attr: r.attr, imageUrl: finalImg })
         });
       }
-      finalOptions.push({ costs: opt.costs.filter(c => c.type && c.value), rewards: finalRewards });
+      finalOptions.push({ ...(opt.archive ? { archive: opt.archive } : {}), costs: opt.costs.filter(c => c.type && c.value), rewards: finalRewards });
     }
 
     const actionId = actionData.id || Date.now();
@@ -264,6 +302,14 @@ export default function CityPage() {
       <div className="space-y-3">
         {action.options && action.options.map((opt, oIdx) => (
           <div key={oIdx} className="bg-[#e9e0d2] p-2 rounded shadow-sm border border-[#a38c6d]">
+            {opt.archive?.imageUrl && (
+              <button
+                onClick={(e) => { e.stopPropagation(); requestArchive(opt.archive, opt); }}
+                className="w-full mb-2 bg-gradient-to-b from-[#2e4a5c] to-[#1c2a35] text-[#d4b886] py-2 rounded font-extrabold shadow border border-[#0f1a20] active:scale-95"
+              >
+                📜 {archiveSession && archiveSession.endAt > Date.now() ? '열람 중 · 다시 보기' : `${opt.archive.title || '기록 보관소'} 열람 시작`}
+              </button>
+            )}
             {opt.costs && opt.costs.length > 0 && (
               <div className="mb-1 flex flex-wrap items-center gap-1">
                 <span className="font-bold text-[#3e2723]">비용: </span>
@@ -656,6 +702,19 @@ export default function CityPage() {
           </div>
         </div>
       )}
+
+      <ArchiveStartModal
+        request={archiveRequest}
+        hasPass={archiveRequest ? hasArchivePass(archiveRequest.archive) : false}
+        onCancel={() => setArchiveRequest(null)}
+        onStart={startArchive}
+      />
+      <ArchiveViewer
+        session={archiveSession}
+        isOpen={isArchiveOpen}
+        onMinimize={() => setIsArchiveOpen(o => !o)}
+        onFinish={finishArchive}
+      />
 
       <ImageCropperModal
         isOpen={cropper.isOpen}
