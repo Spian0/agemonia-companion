@@ -10,6 +10,7 @@ const iconMap: any = {
   '[star]': '/icons/star.png',
   '[stamina]': '/icons/stamina.png',
   '[hp]': '/icons/hp.png',
+  '[red_dice]': '/icons/red_dice.png',
 };
 
 export default function IconText({ text }: { text: string }) {

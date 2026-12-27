@@ -37,6 +37,10 @@ export default function RootLayout({ children }: any) {
                 <span className="text-2xl drop-shadow-md">📅</span>
                 <span className="text-xs font-bold mt-1 tracking-wider">일정</span>
               </Link>
+              <Link href="/reference" className="flex flex-col items-center text-[#d4b886] hover:text-white transition-colors">
+                <span className="text-2xl drop-shadow-md">📖</span>
+                <span className="text-xs font-bold mt-1 tracking-wider">참조</span>
+              </Link>
             </nav>
           </div>
         </AuthWrapper>
